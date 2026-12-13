@@ -389,6 +389,21 @@ public sealed class Settings
 
     // chat
     public string ChatProvider { get; set; } = "gemini";
+    public string LocalAiEndpoint { get; set; } = "http://127.0.0.1:1234/v1";
+    public string LocalAiModel { get; set; } = "";
+    public string LocalAiSttEndpoint { get; set; } = "";
+    public string LocalAiTranscriptionModel { get; set; } = "whisper-1";
+    public bool LocalAiSpeakReplies { get; set; } = true;
+    public int LocalAiVoiceVolume { get; set; } = 85;
+    public string LocalAiTtsVoice { get; set; } = "piper:ru_RU-irina-medium";
+    public string LocalAiWhisperModel { get; set; } = "base";
+    public bool LocalAiWakeWordEnabled { get; set; } = true;
+    public string LocalAiWakePhrases { get; set; } = "Привет Атолл, Атолл, Эй Атолл";
+    public string LocalAiVoiceHotkey { get; set; } = "Ctrl+Alt+V";
+    public string LocalAiDraft { get; set; } = "";
+    public List<LocalAiMessage> LocalAiHistory { get; set; } = [];
+    public bool NotesStickyView { get; set; } = true;
+    public bool CalendarMonthExpanded { get; set; }
     /// <summary>When a real event last came from Claude Code's / Codex's hook (null = never since the hooks were set up).</summary>
     public DateTime? ClaudeLastEvent { get; set; }
     public DateTime? CodexLastEvent { get; set; }

@@ -13,6 +13,11 @@ public partial class MainWindow
 
     private async void VoiceAssistant_Click(object sender, RoutedEventArgs e)
     {
+        if (SelectedProvider == "local")
+        {
+            ToggleLocalAiVoice();
+            return;
+        }
         if (_voiceStarting) return;
         if (_voiceAssistant != null)
         {
@@ -47,6 +52,7 @@ public partial class MainWindow
                 SetVoiceStatus(GeminiLiveVoice.Explain(error, apiKey));
             });
 
+            await PauseLocalAiWakeWordAsync();
             await assistant.StartAsync();
             VoiceAssistantButton.Content = "Стоп";
             VoiceAssistantButton.ToolTip = "Остановить голосовой диалог";
@@ -78,6 +84,7 @@ public partial class MainWindow
         VoiceAssistantButton.ToolTip = "Голосовой диалог Gemini Live";
         VoiceAssistantButton.IsEnabled = true;
         SetVoiceStatus("");
+        _ = SyncLocalAiWakeWordAsync();
     }
 
     private void SetVoiceStatus(string status)
@@ -86,16 +93,19 @@ public partial class MainWindow
         VoiceStatusText.Visibility = string.IsNullOrWhiteSpace(status) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void HandleVoiceTranscript(string transcript)
+    private void HandleVoiceTranscript(string transcript) => TryHandleVoiceLaunchCommand(transcript);
+
+    private bool TryHandleVoiceLaunchCommand(string transcript)
     {
         var target = MatchVoiceLaunchCommand(transcript);
-        if (target == null) return;
+        if (target == null) return false;
 
         var now = DateTime.UtcNow;
-        if (target == _lastVoiceLaunchCommand && now - _lastVoiceLaunchAt < TimeSpan.FromSeconds(5)) return;
+        if (target == _lastVoiceLaunchCommand && now - _lastVoiceLaunchAt < TimeSpan.FromSeconds(5)) return true;
         _lastVoiceLaunchCommand = target;
         _lastVoiceLaunchAt = now;
         _ = LaunchVoiceTargetAsync(target);
+        return true;
     }
 
     private static string? MatchVoiceLaunchCommand(string transcript)
@@ -254,7 +264,11 @@ public partial class MainWindow
         if (_settingsLoading || !IsLoaded) return;
 
         _settings.GeminiVoiceVolume = (int)Math.Round(VoiceVolumeSlider.Value);
+        _settings.LocalAiVoiceVolume = _settings.GeminiVoiceVolume;
         _settings.SaveSoon();
         _voiceAssistant?.SetOutputVolume(_settings.GeminiVoiceVolume);
+        _localAiSpeaker.SetVolume(_settings.LocalAiVoiceVolume);
+        if (_localAiVolumeSlider != null && Math.Abs(_localAiVolumeSlider.Value - _settings.LocalAiVoiceVolume) >= 1)
+            _localAiVolumeSlider.Value = _settings.LocalAiVoiceVolume;
     }
 }

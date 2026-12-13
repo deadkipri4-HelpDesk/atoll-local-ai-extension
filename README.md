@@ -1,3 +1,5 @@
+> 🧩 **Atoll Local AI Extension** — community extension built on top of original **[Atoll (Fuwni/dynamic-island-windows)](https://github.com/Fuwni/dynamic-island-windows)** `v2.5.0` (MIT License). Adds a local LM Studio voice & chat assistant (custom wake-word + `Ctrl+Alt+V`, offline Whisper CPU + Piper neural TTS), sticky notes & upgraded desktop note widget, collapsible month calendar, large screenshot hover preview, screen help (Vision + Windows OCR), and call transcription/summarization. See **[LOCAL_AI_ADDON.md](LOCAL_AI_ADDON.md)** for details and one-click updates onto future Atoll releases.
+
 <div align="center">
 
 <img src="docs/icon.png" width="96" alt="Atoll icon">

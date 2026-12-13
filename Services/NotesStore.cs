@@ -7,6 +7,8 @@ public sealed class Note
 {
     public string Text { get; set; } = "";
     public DateTime Created { get; set; } = DateTime.Now;
+    public string Color { get; set; } = "";
+    public bool Pinned { get; set; }
 }
 
 /// <summary>Quick notes, kept in %APPDATA%\DynamicIsland\notes.json.</summary>

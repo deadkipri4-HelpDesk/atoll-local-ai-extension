@@ -52,6 +52,7 @@ public partial class MainWindow
     /// <summary>The AI chats the island can show (their own websites, with your own account).</summary>
     private static readonly ChatProvider[] ChatProviders =
     [
+        new("local", "Local AI (LM Studio)", "Локальный ПК", "http://127.0.0.1:1234/v1/"),
         new("chatgpt", "ChatGPT", "OpenAI", "https://chatgpt.com/"),
         new("claude", "Claude", "Anthropic", "https://claude.ai/new"),
         new("gemini", "Gemini", "Google", "https://gemini.google.com/app"),
@@ -65,12 +66,13 @@ public partial class MainWindow
 
     private static readonly string[] GeminiVoices = ["Kore", "Puck", "Charon", "Fenrir", "Aoede"];
 
-    private static ChatProvider ProviderOf(string id) => ChatProviders.FirstOrDefault(p => p.Id == id) ?? ChatProviders[2];
+    private static ChatProvider ProviderOf(string id) => ChatProviders.FirstOrDefault(p => p.Id == id) ?? ChatProviders.First(p => p.Id == "gemini");
     private static string ChatUrl(string provider) => ProviderOf(provider).Url;
 
     // sign-in pages that must stay inside the chat instead of opening the normal browser
     private static readonly string[] ChatHosts =
     [
+        "127.0.0.1", "localhost",
         "claude.ai", "anthropic.com", "accounts.google.com", "gemini.google.com", "deepseek.com", "appleid.apple.com",
         "chatgpt.com", "openai.com", "grok.com", "x.ai", "perplexity.ai", "copilot.microsoft.com",
         "login.live.com", "login.microsoftonline.com", "account.live.com", "mistral.ai", "qwen.ai",
@@ -126,6 +128,15 @@ public partial class MainWindow
         }
 
         FillChatProviders();
+        if (_settings.ChatProvider == "local")
+        {
+            _chatProvidersLoading = true;
+            ChatProviderBox.SelectedItem = ProviderOf("local");
+            _chatProvidersLoading = false;
+            ShowLocalAiChat();
+            _chatStarting = false;
+            return;
+        }
         ApplyChatSize();
 
         try
@@ -140,12 +151,7 @@ public partial class MainWindow
             // composition control renders inside our transparent window (the classic one can't)
             _chat = new WebView2CompositionControl { Visibility = Visibility.Hidden };
             ChatHost.Children.Add(_chat);
-            if (!_chatHostHooked)
-            {
-                _chatHostHooked = true;
-                ChatHost.SizeChanged += (_, _) =>
-                    ChatHost.Clip = new RectangleGeometry(new Rect(0, 0, ChatHost.ActualWidth, ChatHost.ActualHeight), 19, 19);
-            }
+            EnsureChatHostClip();
 
             await _chat.EnsureCoreWebView2Async(env);
             var core = _chat.CoreWebView2;
@@ -220,6 +226,29 @@ public partial class MainWindow
         finally { _chatStarting = false; }
     }
 
+    private void EnsureChatHostClip()
+    {
+        if (_chatHostHooked) return;
+        _chatHostHooked = true;
+        ChatHost.SizeChanged += (_, _) =>
+            ChatHost.Clip = new RectangleGeometry(new Rect(0, 0, ChatHost.ActualWidth, ChatHost.ActualHeight), 19, 19);
+        if (ChatHost.ActualWidth > 0 && ChatHost.ActualHeight > 0)
+            ChatHost.Clip = new RectangleGeometry(new Rect(0, 0, ChatHost.ActualWidth, ChatHost.ActualHeight), 19, 19);
+    }
+
+    private void ReleaseChatView()
+    {
+        var chat = _chat;
+        _chat = null;
+        if (chat == null) return;
+        try
+        {
+            ChatHost.Children.Remove(chat);
+            chat.Dispose();
+        }
+        catch (Exception ex) { Services.Log.Write("chat: dispose: " + ex.GetType().Name + ": " + ex.Message); }
+    }
+
     private void ChatIdleTick(object? sender, EventArgs e) => ReleaseIdleChat();
 
     /// <summary>
@@ -243,15 +272,27 @@ public partial class MainWindow
         Remeasure();
     }
 
-    private void ChatProvider_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private async void ChatProvider_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _chatProvidersLoading) return;
         var provider = SelectedProvider;
-        if (provider == _settings.ChatProvider && _chat?.CoreWebView2?.Source.Contains(new Uri(ChatUrl(provider)).Host) == true) return;
+        if (provider == _settings.ChatProvider && (provider == "local" ||
+            _chat?.CoreWebView2?.Source.Contains(new Uri(ChatUrl(provider)).Host) == true)) return;
         _settings.ChatProvider = provider;
         _settings.Save();
         Kick(2);
-        _chat?.CoreWebView2?.Navigate(ChatUrl(provider));
+        if (provider == "local")
+        {
+            if (_voiceAssistant != null) await StopVoiceAssistantAsync();
+            ReleaseChatView();
+            ShowLocalAiChat();
+            UpdateLocalAiChrome(true);
+            return;
+        }
+        HideLocalAiChat();
+        UpdateLocalAiChrome(false);
+        if (_chat?.CoreWebView2 != null) _chat.CoreWebView2.Navigate(ChatUrl(provider));
+        else await EnsureChatAsync();
     }
 
     /// <summary>
@@ -275,10 +316,23 @@ public partial class MainWindow
         catch { /* the browser process has already exited */ }
     }
 
-    private void ChatReload_Click(object sender, RoutedEventArgs e) => _chat?.CoreWebView2?.Reload();
+    private void ChatReload_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedProvider == "local")
+        {
+            _ = RefreshLocalAiModelsAsync(silent: false);
+            return;
+        }
+        _chat?.CoreWebView2?.Reload();
+    }
 
     private void ChatOpenExternal_Click(object sender, RoutedEventArgs e)
     {
+        if (SelectedProvider == "local")
+        {
+            SetLocalAiStatus("Локальный помощник встроен в эту вкладку; интернет и браузер не используются.");
+            return;
+        }
         var url = _chat?.CoreWebView2?.Source ?? ChatUrl(_settings.ChatProvider);
         Services.SafeShell.OpenUrl(url);
     }

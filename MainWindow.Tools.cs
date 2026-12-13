@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -159,7 +159,7 @@ public partial class MainWindow
             bi.BeginInit();
             bi.StreamSource = new System.IO.MemoryStream(png);
             bi.CacheOption = BitmapCacheOption.OnLoad;
-            if (img.PixelWidth > 240) bi.DecodePixelWidth = 240;
+            if (img.PixelWidth > 480) bi.DecodePixelWidth = 480;
             bi.EndInit();
             bi.Freeze();
             return (png, (BitmapSource)bi);
@@ -236,6 +236,7 @@ public partial class MainWindow
         if (item == null) return;
 
         if (item.Text != null) _clips.RemoveAll(c => c.Text == item.Text); // copying again moves it up
+        if (item.Png != null) _clips.RemoveAll(c => c.Png != null && c.Png.AsSpan().SequenceEqual(item.Png));
         _clips.Insert(0, item);
         if (_clips.Count > 30) _clips.RemoveRange(30, _clips.Count - 30);
         if (_mode == Mode.Expanded && TabClip.IsChecked == true && ClipSegHistory.IsChecked == true) RenderClipboard();
@@ -243,6 +244,7 @@ public partial class MainWindow
 
     private void RenderClipboard()
     {
+        if (TryRenderClipboardEnhanced()) return;
         ClipList.Children.Clear();
         if (_clips.Count == 0)
         {
@@ -325,7 +327,7 @@ public partial class MainWindow
         var text = NewNoteBox.Text.Trim();
         e.Handled = true;
         if (text.Length == 0) return;
-        NotesStore.Notes.Insert(0, new Note { Text = text });
+        NotesStore.Notes.Insert(0, new Note { Text = text, Color = _newNoteColor });
         NotesStore.Save();
         NewNoteBox.Clear();
         RenderNotes();
@@ -340,6 +342,7 @@ public partial class MainWindow
 
     private void RenderNotes()
     {
+        if (TryRenderNotesEnhanced()) return;
         NotesList.Children.Clear();
         foreach (var n in NotesStore.Notes)
         {
@@ -382,6 +385,7 @@ public partial class MainWindow
 
     private void RenderCalendar()
     {
+        if (TryRenderCalendarEnhanced()) return;
         EventsList.Children.Clear();
         var events = _calendar.Upcoming(7);
         foreach (var e in events.Take(8))

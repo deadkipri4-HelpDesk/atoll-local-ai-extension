@@ -98,6 +98,16 @@ public sealed partial class CalendarService
             .ToList();
     }
 
+    public List<Event> EventsInRange(DateTime fromDate, DateTime toDateExclusive)
+    {
+        var reminders = Settings.Current.Reminders
+            .Select(r => new Event(r.Title, r.When, false, true));
+        return _ics.Concat(reminders)
+            .Where(e => e.Start >= fromDate && e.Start < toDateExclusive)
+            .OrderBy(e => e.Start)
+            .ToList();
+    }
+
     // -------------------------------------------------------------- "when" parsing for quick reminders
 
     /// <summary>"18:30", "завтра 9:00", "завтра 9.05", "через 20 мин", "через 3 дня", "через 2 месяца", "15.11 14:00", "tomorrow 3pm".</summary>

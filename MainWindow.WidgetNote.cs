@@ -18,6 +18,7 @@ public partial class MainWindow
 {
     private Action NotesWidget(Grid body)
     {
+        if (TryBuildNotesWidgetEnhanced(body) is { } enhanced) return enhanced;
         var size = _buildSize;
         Action? newNote = null;          // set below, once everything it uses exists
         string shown = "-";

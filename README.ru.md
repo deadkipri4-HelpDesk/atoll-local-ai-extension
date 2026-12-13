@@ -1,3 +1,5 @@
+> 🧩 **Расширение Atoll Local AI для [Atoll](https://github.com/Fuwni/dynamic-island-windows)** — надстройка на базе официального релиза **Atoll v2.5.0** (оригинальный проект: [Fuwni/dynamic-island-windows](https://github.com/Fuwni/dynamic-island-windows), лицензия MIT). Добавляет локального голосового и текстового помощника через LM Studio (своя ключевая фраза, `Ctrl+Alt+V`, встроенный Whisper CPU + нейроголоса Piper), заметки-стикеры и обновлённый виджет, сворачиваемый календарь по дням, крупный предпросмотр скриншотов, помощь с экраном и расшифровку звонков. Подробности и обновление в один клик — в **[LOCAL_AI_ADDON.md](LOCAL_AI_ADDON.md)**.
+
 <div align="center">
 
 <img src="docs/icon.png" width="96" alt="Иконка Atoll">

@@ -171,6 +171,7 @@ public partial class MainWindow : Window
         Safely("settings page", InitSettingsPage);
         Safely("buddy", InitBuddyReactions);
         Safely("updates", InitUpdates);
+        Safely("local AI wake word", InitLocalAiWakeWord);
         Safely("control center", InitControlCenter);
         Safely("apps", InitApps);
         Safely("photo", ApplyPhoto);
@@ -3392,6 +3393,7 @@ public partial class MainWindow : Window
         RegisterOpenHotkey();
         if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
             Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
+        RegisterVoiceHotkey();
     }
 
     // ---------------------------------------------------------------- the command bar's shortcut
@@ -3491,6 +3493,7 @@ public partial class MainWindow : Window
                 case 5 or 6: ToggleCommandBar(); break;
                 case 7: ToggleOpenFromKeyboard(); break;
                 case 8: ToggleDebugPanel(); break;
+                case LocalAiVoiceHotkeyId: TriggerLocalAiVoiceFromHotkey(); break;
             }
             handled = true;
         }
@@ -3504,10 +3507,12 @@ public partial class MainWindow : Window
         if (_shutDown) return;
         _shutDown = true;
         for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
+        Native.UnregisterHotKey(_hwnd, LocalAiVoiceHotkeyId);
         CloseDebugPanel();
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
         ShutdownChat();
+        ShutdownLocalAiAssistant();
         ShutdownMusicPlayer();
         _settings.Save();
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
