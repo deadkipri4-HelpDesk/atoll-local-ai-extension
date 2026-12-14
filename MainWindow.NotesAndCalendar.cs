@@ -65,7 +65,7 @@ public partial class MainWindow
 
     private Action? TryBuildNotesWidgetEnhanced(Grid body) => NotesWidgetEnhanced(body);
 
-    private Popup? _clipPreviewPopup;
+    private Window? _clipPreviewWindow;
     private Image? _clipPreviewImage;
     private TextBlock? _clipPreviewMeta;
 
@@ -180,12 +180,12 @@ public partial class MainWindow
         var full = item.Full();
         if (full == null) return;
 
-        if (_clipPreviewPopup == null)
+        if (_clipPreviewWindow == null)
         {
             _clipPreviewImage = new Image
             {
-                MaxWidth = 560,
-                MaxHeight = 380,
+                MaxWidth = 580,
+                MaxHeight = 420,
                 Stretch = Stretch.Uniform,
             };
             _clipPreviewMeta = new TextBlock
@@ -212,27 +212,80 @@ public partial class MainWindow
             frame.SetResourceReference(Border.BackgroundProperty, "IslandBg");
             frame.SetResourceReference(Border.BorderBrushProperty, "GlassRim");
 
-            _clipPreviewPopup = new Popup
+            _clipPreviewWindow = new Window
             {
+                WindowStyle = WindowStyle.None,
                 AllowsTransparency = true,
-                StaysOpen = true,
+                Background = Brushes.Transparent,
+                ResizeMode = ResizeMode.NoResize,
+                SizeToContent = SizeToContent.WidthAndHeight,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                Topmost = true,
                 IsHitTestVisible = false,
-                Placement = PlacementMode.Bottom,
-                VerticalOffset = 8,
-                Child = frame,
+                Content = frame,
+            };
+            _clipPreviewWindow.SourceInitialized += (_, _) =>
+            {
+                var h = new System.Windows.Interop.WindowInteropHelper(_clipPreviewWindow).Handle;
+                if (h != IntPtr.Zero)
+                {
+                    int ex = Native.GetWindowLong(h, Native.GWL_EXSTYLE);
+                    Native.SetWindowLong(h, Native.GWL_EXSTYLE, ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_TRANSPARENT);
+                }
             };
             ClipPage.IsVisibleChanged += (_, _) => { if (!ClipPage.IsVisible) HideClipPreview(); };
+            Closed += (_, _) => { try { _clipPreviewWindow?.Close(); } catch { } };
         }
 
         _clipPreviewImage!.Source = full;
         _clipPreviewMeta!.Text = $"{full.PixelWidth} × {full.PixelHeight} px · Клик — вставить · ПКМ — отправить в Local AI";
-        _clipPreviewPopup.PlacementTarget = target;
-        _clipPreviewPopup.IsOpen = true;
+        _clipPreviewWindow.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var desired = _clipPreviewWindow.DesiredSize;
+        double pw = Math.Max(220, Math.Min(610, desired.Width));
+        double ph = Math.Max(140, Math.Min(470, desired.Height));
+
+        // Place cleanly beside the Island (never overlapped by the island or covering the clipboard list)
+        double dpi = Dpi;
+        var islandTopLeft = Island.PointToScreen(new Point(0, 0));
+        double ix = islandTopLeft.X / dpi;
+        double iy = islandTopLeft.Y / dpi;
+        double iw = Island.ActualWidth * UiScale;
+        double ih = Island.ActualHeight * UiScale;
+
+        var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)islandTopLeft.X, (int)islandTopLeft.Y)).WorkingArea;
+        double sLeft = screen.Left / dpi;
+        double sTop = screen.Top / dpi;
+        double sRight = screen.Right / dpi;
+        double sBottom = screen.Bottom / dpi;
+
+        double left;
+        double top;
+        const double gap = 14;
+        if (ix + iw + gap + pw <= sRight - 8)
+        {
+            left = ix + iw + gap;
+            top = Math.Clamp(iy, sTop + 8, Math.Max(sTop + 8, sBottom - ph - 8));
+        }
+        else if (ix - gap - pw >= sLeft + 8)
+        {
+            left = ix - gap - pw;
+            top = Math.Clamp(iy, sTop + 8, Math.Max(sTop + 8, sBottom - ph - 8));
+        }
+        else
+        {
+            left = Math.Clamp(ix + (iw - pw) / 2, sLeft + 8, Math.Max(sLeft + 8, sRight - pw - 8));
+            top = Math.Min(iy + ih + gap, Math.Max(sTop + 8, sBottom - ph - 8));
+        }
+
+        _clipPreviewWindow.Left = left;
+        _clipPreviewWindow.Top = top;
+        if (!_clipPreviewWindow.IsVisible) _clipPreviewWindow.Show();
     }
 
     private void HideClipPreview()
     {
-        if (_clipPreviewPopup != null) _clipPreviewPopup.IsOpen = false;
+        if (_clipPreviewWindow is { IsVisible: true }) _clipPreviewWindow.Hide();
     }
 
     private async Task AttachClipImageToLocalAiAsync(ClipItem item)
